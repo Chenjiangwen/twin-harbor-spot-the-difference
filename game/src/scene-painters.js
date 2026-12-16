@@ -1674,6 +1674,65 @@ function paintStorm(ctx, w, h, mut, rand) {
   }
 }
 
+
+// ---- density / atmosphere overlay (identical on both panels) ------------
+// Foreground silhouettes, texture speckle, light falloff and a vignette.
+// Painted after the base scene with its own seed, so it never creates or
+// hides a difference: both panels receive exactly the same overlay.
+function detailOverlay(ctx, w, h, levelIndex) {
+  const rand = rng(9000 + levelIndex * 137);
+  const themes = [
+    { fg: 'rgba(18,34,52,0.55)', speck: 'rgba(255,205,150,', ground: 0.62 },
+    { fg: 'rgba(10,8,26,0.62)', speck: 'rgba(255,190,110,', ground: 0.66 },
+    { fg: 'rgba(16,52,30,0.50)', speck: 'rgba(255,240,170,', ground: 0.68 },
+    { fg: 'rgba(38,54,84,0.45)', speck: 'rgba(255,255,255,', ground: 0.70 },
+    { fg: 'rgba(84,52,26,0.45)', speck: 'rgba(255,226,170,', ground: 0.66 },
+    { fg: 'rgba(10,20,36,0.60)', speck: 'rgba(190,220,255,', ground: 0.64 },
+  ];
+  const t = themes[levelIndex];
+  // drifting motes / spray / pollen / snow sparkle through the whole frame
+  for (let i = 0; i < 130; i++) {
+    const x = rand(), y = rand(), r = 0.6 + rand() * 1.9;
+    ctx.fillStyle = `${t.speck}${0.10 + rand() * 0.34})`;
+    ctx.beginPath(); ctx.arc(x * w, y * h, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // ground texture strokes
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
+    const x = rand(), y = t.ground + rand() * (1 - t.ground), len = 0.008 + rand() * 0.03;
+    ctx.strokeStyle = `${t.speck}${0.08 + rand() * 0.22})`;
+    ctx.lineWidth = 1 + rand() * 1.6;
+    ctx.beginPath(); ctx.moveTo(x * w, y * h); ctx.lineTo((x + len) * w, y * h); ctx.stroke();
+  }
+  // foreground silhouette fringe along the bottom edge (grass, reeds,
+  // rooftops, dunes...) — depth cue, kept below every difference marker
+  ctx.fillStyle = t.fg;
+  ctx.beginPath(); ctx.moveTo(0, h);
+  let x = 0;
+  while (x < 1) {
+    const step = 0.018 + rand() * 0.03;
+    const peak = 0.955 - rand() * 0.045;
+    ctx.lineTo((x + step / 2) * w, peak * h);
+    ctx.lineTo((x + step) * w, (0.985 - rand() * 0.012) * h);
+    x += step;
+  }
+  ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+  // corner foliage / rock silhouettes top-left and top-right
+  for (const side of [0, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const cx = side ? 1 - rand() * 0.09 : rand() * 0.09;
+      const cy = rand() * 0.07;
+      disc(ctx, w, h, cx, cy, 0.018 + rand() * 0.028, t.fg);
+    }
+  }
+  // warm centre light + vignette for a painted, lit feel
+  const lg = ctx.createRadialGradient(w / 2, h * 0.42, h * 0.1, w / 2, h * 0.5, h * 0.95);
+  lg.addColorStop(0, 'rgba(255,236,200,0.10)');
+  lg.addColorStop(0.55, 'rgba(0,0,0,0)');
+  lg.addColorStop(1, 'rgba(4,10,20,0.34)');
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, w, h);
+}
+
 // ---- dispatch --------------------------------------------------------------
 
 const PAINTERS = [paintHarbor, paintMarket, paintGarden, paintSnow, paintDesert, paintStorm];
@@ -1685,4 +1744,5 @@ export function paintScene(ctx, levelIndex, w, h, mutations) {
   const level = LEVELS[levelIndex];
   const rand = rng(level.seed);
   PAINTERS[levelIndex](ctx, w, h, mutations, rand);
+  detailOverlay(ctx, w, h, levelIndex);
 }

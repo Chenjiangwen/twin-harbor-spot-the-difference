@@ -19,16 +19,25 @@ const ctx = canvas.getContext('2d');
 const game = new Game();
 
 const SHOTS = {
-  cover: { level: 0, found: 3, timeLeft: 96, score: 375, combo: 3, hintsLeft: 3 },
-  market: { level: 1, found: 2, timeLeft: 88, score: 225, combo: 2, hintsLeft: 2, hint: true },
-  garden: { level: 2, found: 4, timeLeft: 74, score: 550, combo: 4, hintsLeft: 3 },
-  snow: { level: 3, found: 3, timeLeft: 12, score: 340, combo: 0, hintsLeft: 1 },
+  cover: { level: 1, found: 4, timeLeft: 88, score: 525, combo: 4, hintsLeft: 2,
+    message: 'One lantern turned blue  +175' },
+  menu: { menu: true },
+  garden: { level: 2, found: 3, timeLeft: 74, score: 375, combo: 0, hintsLeft: 2, hint: true, wrong: true },
+  complete: { level: 0, found: 8, timeLeft: 64, score: 1425, combo: 8, hintsLeft: 2, complete: true },
 };
 
 function applyShot(name) {
   const shot = SHOTS[name];
   if (!shot) return false;
   game.shotMode = true;
+  if (shot.menu) {
+    game.unlocked = 6;
+    game.bestStars = [3, 3, 2, 2, 0, 0];
+    game.totalScore = 4850;
+    game.state = 'menu';
+    game.elapsed = 1.05;
+    return true;
+  }
   game.unlocked = 6;
   game.startLevel(shot.level, { keepTotal: false });
   game.shotMode = true; // startLevel keeps flags, but be explicit
@@ -38,8 +47,20 @@ function applyShot(name) {
   game.combo = shot.combo;
   game.bestCombo = shot.combo;
   game.hintsLeft = shot.hintsLeft;
-  game.message = '';
-  game.messageTimer = 0;
+  game.message = shot.message || '';
+  game.messageTimer = shot.message ? 99 : 0;
+  if (shot.wrong) {
+    game.wrongFlash = { x: 0.58, y: 0.86, panel: 'right', t: 0.18 };
+    game.mistakes = 1;
+  }
+  if (shot.complete) {
+    game.state = 'level-complete';
+    game.stars = 3;
+    game.bestStars = [3, 0, 0, 0, 0, 0];
+    game.totalScore = 1425;
+    game.mistakes = 0;
+    game.elapsed = 1.4;
+  }
   if (shot.hint) {
     const unfound = game.level.diffs.filter((d) => !game.found.has(d.id));
     game.hintTarget = unfound[0].id;
@@ -48,7 +69,7 @@ function applyShot(name) {
     game.messageTimer = 99;
   }
   // Freeze animation time at a frame where the hint ring is near full size.
-  game.elapsed = 1.05;
+  if (!shot.complete) game.elapsed = 1.05;
   return true;
 }
 

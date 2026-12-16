@@ -82,7 +82,7 @@ function header(ctx, game) {
   text(ctx, 'TWIN HARBOR', 28, 32, { size: 30, weight: 700, font: SERIF, color: '#f2d492', spacing: 2 });
   text(ctx, 'spot the difference', 308, 34, { size: 17, color: '#9db8d4', font: SERIF });
   if (game.state !== 'menu') {
-    text(ctx, `SCORE  ${game.totalScore + game.levelScore}`, 1128, 32,
+    text(ctx, `SCORE  ${game.state === 'level-complete' || game.state === 'victory' ? game.totalScore : game.totalScore + game.levelScore}`, 1128, 32,
       { size: 19, weight: 700, color: '#eef2f8', align: 'right' });
   }
   button(ctx, MUTE_BTN, audio.muted ? 'Sound: off' : 'Sound: on', { size: 14, fill: '#16293f' });
@@ -91,7 +91,16 @@ function header(ctx, game) {
 function hud(ctx, game) {
   const level = game.level;
   text(ctx, `Level ${game.levelIndex + 1} · ${level.name}`, 28, 84, { size: 22, weight: 700, font: SERIF });
-  text(ctx, level.tagline, 28, 108 - 14, { size: 0, color: 'transparent' }); // spacing anchor
+  // level progress dots: cleared / current / ahead
+  for (let i = 0; i < LEVELS.length; i++) {
+    ctx.beginPath();
+    ctx.arc(36 + i * 26, 106, i === game.levelIndex ? 7 : 5, 0, Math.PI * 2);
+    ctx.fillStyle = i < game.levelIndex ? '#3fae6a' : i === game.levelIndex ? '#f2c14e' : 'rgba(140,165,195,0.4)';
+    ctx.fill();
+    if (i === game.levelIndex) { ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  text(ctx, `${game.levelIndex + 1} / ${LEVELS.length}`, 36 + LEVELS.length * 26 + 6, 107,
+    { size: 14, weight: 700, color: '#9db8d4' });
   // the big counter pill, dead centre
   const pill = { x: 440, y: 60, w: 400, h: 48 };
   roundRect(ctx, pill.x, pill.y, pill.w, pill.h, 24);
@@ -278,6 +287,11 @@ function drawPanels(ctx, game) {
         ctx.strokeStyle = `rgba(255,70,60,${a * 0.6})`;
         ctx.lineWidth = 3;
         ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = a;
+        text(ctx, '−5s', cx + 34, cy - 26 - wf.t * 36,
+          { size: 26, weight: 800, color: '#ff6b5e', align: 'center' });
+        ctx.restore();
       }
     }
     ctx.restore();
@@ -287,7 +301,12 @@ function drawPanels(ctx, game) {
 
 function footer(ctx, game) {
   if (game.messageTimer > 0 && game.message) {
-    text(ctx, game.message, VIEW.w / 2, 706, { size: 21, weight: 600, color: '#ffe9a8', align: 'center' });
+    ctx.font = `600 21px ${FONT}`;
+    const mw = ctx.measureText(game.message).width;
+    roundRect(ctx, VIEW.w / 2 - mw / 2 - 22, 686, mw + 44, 40, 20);
+    ctx.fillStyle = 'rgba(10,24,42,0.92)'; ctx.fill();
+    ctx.strokeStyle = '#c9a24c'; ctx.lineWidth = 1.6; ctx.stroke();
+    text(ctx, game.message, VIEW.w / 2, 707, { size: 21, weight: 600, color: '#ffe9a8', align: 'center' });
   } else if (game.state === 'playing') {
     text(ctx, 'Click a difference on either picture', VIEW.w / 2, 706,
       { size: 19, color: '#9db8d4', align: 'center' });
